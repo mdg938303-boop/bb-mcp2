@@ -1,4 +1,4 @@
-name = "bbconnect"
+name = "bbconnect2"
 main = "bb-mcp-worker.js"
 compatibility_date = "2026-01-01"
 
