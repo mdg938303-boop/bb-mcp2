@@ -160,6 +160,14 @@ label.lbl{display:block}
 .field button{border:0;background:transparent;color:var(--acc);padding:0 16px;font:600 .95rem "Hind Siliguri",system-ui,sans-serif;cursor:pointer}
 .cta{width:100%;margin-top:18px;border:0;border-radius:12px;background:var(--acc);color:var(--onacc);font:700 1.1rem "Baloo Da 2",system-ui,sans-serif;padding:13px;cursor:pointer}
 .err{border-left:3px solid var(--bad);padding:2px 0 2px 14px;margin:16px 0;color:var(--bad);font-weight:600}
+.msg{max-width:90%;padding:10px 14px;border-radius:14px;margin:8px 0;font-size:.97rem;line-height:1.65}
+.msg.me{margin-left:auto;background:var(--ink);color:var(--bg);border-bottom-right-radius:4px}
+.msg.ai{background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding:12px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}summary::after{content:"+";color:var(--acc);font-weight:700}
+details[open] summary::after{content:"\\2013"}details p{margin:0 0 14px;color:var(--mut)}
+.foot{margin-top:44px;font-size:.85rem;color:var(--mut)}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.line,.go .line{animation:none}}`;
 
@@ -184,7 +192,16 @@ ${wire}
 <p class="lbl">${t("Claude-এ এই লিংক যোগ করুন", "Add this link in Claude")}</p>
 <div class="link"><code id="u">${esc(origin)}/mcp</code><button type="button" id="copy"><span class="idle">${t("কপি", "Copy")}</span><span class="ok">✓</span></button></div>
 
-<h2>${t("সংযোগ করার ধাপ", "How to connect")}</h2>
+<h2>${t("এভাবে কাজ করে", "How it feels")}</h2>
+<p class="mut">${t("উদাহরণ: আপনি আইডিয়া বলেন, বাকিটা Claude করে।", "Example: you share the idea, Claude does the rest.")}</p>
+<div class="chat">
+<div class="msg me">${t("আমার রেফারেল বটে দিনে একবার ১০ কয়েন বোনাসের কমান্ড যোগ করো।", "Add a command to my referral bot that gives 10 coins once a day.")}</div>
+<div class="msg ai">${t("পুরোনো কোড পড়ে নিলাম। /bonus নামে নতুন কমান্ড বানাব, দিনে একবারের সীমা থাকবে। বসিয়ে দেব?", "I read the existing code. I will add a /bonus command limited to once a day. Shall I install it?")}</div>
+<div class="msg me">${t("হ্যাঁ", "Yes")}</div>
+<div class="msg ai">${t("কমান্ড বসানো হয়েছে। বট চালু আছে, error log-ও ফাঁকা।", "The command is installed. The bot is running and the error log is empty.")}</div>
+</div>
+
+<h2>${t("তিন ধাপে সংযোগ", "Connect in three steps")}</h2>
 <ol class="steps">
 <li>${t("claude.ai-তে <b>Settings</b> থেকে <b>Connectors</b> খুলে <b>Add custom connector</b> চাপুন।", "On claude.ai open <b>Settings</b>, then <b>Connectors</b>, and press <b>Add custom connector</b>.")}</li>
 <li>${t("উপরের লিংক বসিয়ে <b>Add</b> চাপুন, তারপর <b>Connect</b> চাপুন।", "Paste the link above and press <b>Add</b>, then press <b>Connect</b>.")}</li>
@@ -203,7 +220,16 @@ ${wire}
 <div class="note">
 <p>${t("API key এনক্রিপ্ট করে রাখা হয় এবং শুধু আপনার হয়ে Bots.Business-এ অনুরোধ পাঠাতে ব্যবহার হয়। এটা কারও সাথে শেয়ার করা হয় না, আর Claude-এর চ্যাটেও দেখা যায় না।", "Your API key is stored encrypted and used only to send requests to Bots.Business on your behalf. It is never shared and never appears in the Claude chat.")}</p>
 <p>${t("সংযোগ বন্ধ করতে Claude থেকে কানেক্টর মুছুন, তারপর Bots.Business-এ key বদলে নিন।", "To end access, remove the connector in Claude, then regenerate your key in Bots.Business.")}</p>
-</div>`);
+</div>
+
+<h2>${t("সাধারণ প্রশ্ন", "Questions")}</h2>
+<details><summary>${t("Claude-এর কোন প্ল্যান লাগবে?", "Which Claude plan do I need?")}</summary><p>${t("আপনার অ্যাকাউন্টে custom connector যোগ করার সুবিধা থাকতে হবে। আছে কিনা দেখতে Claude-এর Settings > Connectors খুলুন।", "Your account needs the option to add a custom connector. Open Settings > Connectors in Claude to check.")}</p></details>
+<details><summary>${t("API key কোথায় পাব?", "Where do I find my API key?")}</summary><p>${t("আপনার Bots.Business অ্যাকাউন্টের API key অংশে।", "In the API key section of your Bots.Business account.")}</p></details>
+<details><summary>${t("Claude কি ভুল করে আমার বট নষ্ট করতে পারে?", "Can Claude break my bot by mistake?")}</summary><p>${t("Claude কমান্ড বদলানোর আগে পুরোনো কোড পড়ে এবং মুছার আগে আপনার অনুমতি চায়। তবু দরকারি বটের কোডের একটা কপি আলাদা রেখে দেবেন।", "Claude reads the existing code before changing a command and asks before deleting one. Still, keep a separate copy of the code of any important bot.")}</p></details>
+<details><summary>${t("ফোনে ব্যবহার করা যায়?", "Does it work on a phone?")}</summary><p>${t("হ্যাঁ। ব্রাউজারে claude.ai থেকে কানেক্টরটা যোগ করুন, তারপর অ্যাপে ব্যবহার করুন।", "Yes. Add the connector from claude.ai in a browser, then use it in the app.")}</p></details>
+<details><summary>${t("কীভাবে বন্ধ করব?", "How do I turn it off?")}</summary><p>${t("Claude থেকে কানেক্টর মুছুন, তারপর Bots.Business-এ key বদলে নিন।", "Remove the connector in Claude, then regenerate your key in Bots.Business.")}</p></details>
+
+<p class="foot">${t("এটা একটি স্বাধীন প্রকল্প। Bots.Business বা Anthropic-এর অফিসিয়াল সেবা নয়।", "This is an independent project. It is not an official service of Bots.Business or Anthropic.")}</p>`);
 
 function authPage(p, error) {
   const hid = ["client_id", "redirect_uri", "state", "code_challenge"].map((k) => `<input type="hidden" name="${k}" value="${esc(p[k])}">`).join("");
