@@ -4,5 +4,4 @@ compatibility_date = "2026-01-01"
 
 [[kv_namespaces]]
 binding = "KV"
-# If deploy complains about a missing id: create a KV namespace in the
-# Cloudflare dashboard (Storage & Databases > KV) and add:  id = "YOUR_KV_ID"
+id = "4b51bc49d3b445bfaf31d02fb75a07f7"
