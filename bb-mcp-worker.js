@@ -116,49 +116,109 @@ async function mcp(request, env, origin) {
 }
 
 // ---------- Pages ----------
-const CSS = `:root{color-scheme:light dark;--bg:#fff;--fg:#1a1a1a;--mut:#666;--card:#f4f4f6;--acc:#2f6fed}
-@media(prefers-color-scheme:dark){:root{--bg:#141416;--fg:#ececec;--mut:#9a9aa2;--card:#1f1f23;--acc:#6b97ff}}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
-main{max-width:560px;margin:0 auto;padding:20px 18px 48px}
-h1{font-size:1.5rem;margin:.4em 0}h2{font-size:1.1rem;margin:1.6em 0 .4em}
-.box{background:var(--card);border-radius:12px;padding:14px 16px;margin:12px 0;word-break:break-all}
-code{font-family:ui-monospace,monospace}small,.mut{color:var(--mut)}
-input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid var(--mut);background:var(--bg);color:var(--fg);font-size:16px}
-button{padding:12px 18px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:16px;margin-top:10px;width:100%}
-.err{background:#c0392b22;border:1px solid #c0392b;border-radius:10px;padding:10px 14px}`;
+const t = (bn, en) => `<span class="bn">${bn}</span><span class="en">${en}</span>`;
+
+const CSS = `:root{color-scheme:light dark;--bg:#EDF2F7;--ink:#0E1A2B;--mut:#51627A;--line:#CBD6E3;--panel:#fff;--acc:#1673A8;--onacc:#fff;--amb:#E8A317;--bad:#B3261E}
+@media(prefers-color-scheme:dark){:root{--bg:#0A121D;--ink:#E7EEF6;--mut:#93A4BA;--line:#22324A;--panel:#121D2C;--acc:#4DB3E6;--onacc:#06121D;--amb:#F2B544;--bad:#FF8A80}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.75 "Hind Siliguri",system-ui,sans-serif}
+main{max-width:34rem;margin:0 auto;padding:18px 20px 56px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px}
+.brand{font:700 1.05rem/1 "Baloo Da 2",system-ui,sans-serif}
+.lang{display:flex;border:1px solid var(--line);border-radius:999px;padding:2px}
+.lang button{all:unset;cursor:pointer;padding:3px 12px;border-radius:999px;font-size:.85rem}
+html[data-l=bn] .lang [data-set=bn],html[data-l=en] .lang [data-set=en]{background:var(--ink);color:var(--bg)}
+html[data-l=bn] .en,html[data-l=en] .bn{display:none}
+h1{font:700 clamp(2rem,8vw,2.7rem)/1.2 "Baloo Da 2",system-ui,sans-serif;margin:.5em 0 .3em}
+h2{font:700 1.25rem/1.3 "Baloo Da 2",system-ui,sans-serif;margin:2.3em 0 .7em}
+p{margin:.5em 0}.mut{color:var(--mut)}
+.wire{display:flex;align-items:center;margin:6px 0 18px}
+.node{border:1.5px solid var(--ink);border-radius:10px;padding:6px 12px;font:600 .95rem/1.2 "Baloo Da 2",system-ui,sans-serif;white-space:nowrap;background:var(--panel)}
+.node.c{background:var(--ink);color:var(--bg)}
+.line{flex:1;height:2px;min-width:28px;position:relative;margin:0 6px;background:repeating-linear-gradient(90deg,var(--acc) 0 8px,transparent 8px 14px);transform-origin:left;animation:draw .9s .1s ease-out both}
+.line::after{content:"";position:absolute;right:-6px;top:50%;width:11px;height:11px;margin-top:-5.5px;border-radius:50%;background:var(--amb)}
+.go .line{animation:flow .5s linear infinite}
+@keyframes draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes flow{to{background-position:14px 0}}
+.lbl{font-weight:600;margin:26px 0 6px}
+.link{display:flex;border:1.5px solid var(--ink);border-radius:12px;overflow:hidden;background:var(--panel)}
+.link code{flex:1;min-width:0;padding:12px 14px;font:.92rem/1.45 ui-monospace,Menlo,monospace;word-break:break-all;align-self:center}
+.link button{border:0;border-left:1.5px solid var(--ink);background:var(--ink);color:var(--bg);padding:0 18px;font:600 1rem "Hind Siliguri",system-ui,sans-serif;cursor:pointer;min-width:4.6rem}
+button .ok{display:none}button.done .ok{display:inline}button.done .idle{display:none}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{position:relative;padding:0 0 20px 46px;counter-increment:s}
+.steps li::before{content:counter(s);position:absolute;left:0;top:2px;width:30px;height:30px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font:600 .9rem/1 "Baloo Da 2",system-ui,sans-serif;background:var(--bg)}
+.steps li::after{content:"";position:absolute;left:15px;top:36px;bottom:4px;width:1.5px;background:var(--line)}
+.steps li:last-child{padding-bottom:0}.steps li:last-child::after{display:none}
+.can{list-style:none;margin:0;padding:0}
+.can li{padding:9px 0;border-top:1px solid var(--line)}.can li:last-child{border-bottom:1px solid var(--line)}
+.note{border-left:3px solid var(--amb);padding:2px 0 2px 14px;margin:14px 0}
+label.lbl{display:block}
+.field{display:flex;border:1.5px solid var(--ink);border-radius:12px;background:var(--panel);overflow:hidden}
+.field:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.field input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);padding:14px;font:1rem ui-monospace,Menlo,monospace;outline:0}
+.field button{border:0;background:transparent;color:var(--acc);padding:0 16px;font:600 .95rem "Hind Siliguri",system-ui,sans-serif;cursor:pointer}
+.cta{width:100%;margin-top:18px;border:0;border-radius:12px;background:var(--acc);color:var(--onacc);font:700 1.1rem "Baloo Da 2",system-ui,sans-serif;padding:13px;cursor:pointer}
+.err{border-left:3px solid var(--bad);padding:2px 0 2px 14px;margin:16px 0;color:var(--bad);font-weight:600}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.line,.go .line{animation:none}}`;
+
+const SCRIPT = `document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{document.documentElement.dataset.l=b.dataset.set;document.documentElement.lang=b.dataset.set});
+const c=document.getElementById('copy');if(c)c.onclick=()=>{navigator.clipboard.writeText(document.getElementById('u').textContent);c.classList.add('done');setTimeout(()=>c.classList.remove('done'),1800)};
+const s=document.getElementById('show');if(s)s.onclick=()=>{const i=document.getElementById('k');i.type=i.type==='password'?'text':'password';s.classList.toggle('done')};
+const f=document.querySelector('form');if(f)f.onsubmit=()=>document.querySelector('.wire').classList.add('go');`;
+
+const FONTS = "https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@600;700&family=Hind+Siliguri:wght@400;600&display=swap";
 
 const page = (body, status = 200) =>
-  new Response(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Bots.Business × Claude</title><style>${CSS}</style></head><body><main>${body}</main></body></html>`,
+  new Response(`<!doctype html><html lang="bn" data-l="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Bots.Business + Claude</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTS}"><style>${CSS}</style></head><body><main><div class="top"><span class="brand">Bots.Business + Claude</span><div class="lang"><button type="button" data-set="bn">বাংলা</button><button type="button" data-set="en">EN</button></div></div>${body}</main><script>${SCRIPT}</script></body></html>`,
     { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer" } });
 
+const wire = `<div class="wire" aria-hidden="true"><span class="node">Bots.Business</span><i class="line"></i><span class="node c">Claude</span></div>`;
+
 const home = (origin) => page(`
-<h1>Bots.Business × Claude</h1>
-<h2>বাংলা</h2>
-<p>এই লিংক Claude-এ যোগ করলে Claude আপনার Bots.Business বটের কমান্ড বানাতে, এডিট করতে এবং বট চালু-বন্ধ করতে পারবে।</p>
-<div class="box"><code id="u">${esc(origin)}/mcp</code></div>
-<button onclick="navigator.clipboard.writeText(document.getElementById('u').textContent);this.textContent='✓ Copied'">Copy link</button>
-<ol><li>claude.ai → Settings → Connectors → <b>Add custom connector</b></li>
-<li>নাম দিন, উপরের লিংক বসান, <b>Add</b> চাপুন</li>
-<li><b>Connect</b> চাপলে এখানে আপনার Bots.Business API key দিন</li></ol>
-<h2>English</h2>
-<p>Add this link to Claude so it can create and edit commands, and start or stop your Bots.Business bots.</p>
-<ol><li>claude.ai → Settings → Connectors → <b>Add custom connector</b></li>
-<li>Paste the link above and press <b>Add</b></li>
-<li>Press <b>Connect</b> and enter your Bots.Business API key here</li></ol>
-<h2>🔒 গোপনীয়তা / Privacy</h2>
-<p class="mut">আপনার API key এনক্রিপ্ট করে রাখা হয় এবং শুধু আপনার হয়ে Bots.Business-এ অনুরোধ পাঠাতে ব্যবহার হয়। আমরা এটা কাউকে দিই না। বন্ধ করতে Claude থেকে কানেক্টর মুছুন এবং Bots.Business-এ API key বদলে নিন।<br>
-Your API key is stored encrypted and used only to call Bots.Business on your behalf. It is never shared. To stop access, remove the connector in Claude and regenerate your key in Bots.Business.</p>`);
+${wire}
+<h1>${t("Claude দিয়ে আপনার বট চালান", "Run your bots with Claude")}</h1>
+<p class="mut">${t("Claude-কে আপনার Bots.Business অ্যাকাউন্টের সাথে যুক্ত করুন। কী চান বলুন, কমান্ড আর কোড Claude বসিয়ে দেবে।", "Connect Claude to your Bots.Business account. Say what you want and Claude writes and installs the commands.")}</p>
+
+<p class="lbl">${t("Claude-এ এই লিংক যোগ করুন", "Add this link in Claude")}</p>
+<div class="link"><code id="u">${esc(origin)}/mcp</code><button type="button" id="copy"><span class="idle">${t("কপি", "Copy")}</span><span class="ok">✓</span></button></div>
+
+<h2>${t("সংযোগ করার ধাপ", "How to connect")}</h2>
+<ol class="steps">
+<li>${t("claude.ai-তে <b>Settings</b> থেকে <b>Connectors</b> খুলে <b>Add custom connector</b> চাপুন।", "On claude.ai open <b>Settings</b>, then <b>Connectors</b>, and press <b>Add custom connector</b>.")}</li>
+<li>${t("উপরের লিংক বসিয়ে <b>Add</b> চাপুন, তারপর <b>Connect</b> চাপুন।", "Paste the link above and press <b>Add</b>, then press <b>Connect</b>.")}</li>
+<li>${t("এই সাইটে আপনার Bots.Business API key দিয়ে অনুমতি দিন। সংযোগ শেষ।", "On this site, enter your Bots.Business API key and allow access. You are connected.")}</li>
+</ol>
+
+<h2>${t("Claude যা করতে পারবে", "What Claude can do")}</h2>
+<ul class="can">
+<li>${t("কমান্ড বানানো ও এডিট করা", "Create and edit commands")}</li>
+<li>${t("error log দেখে ভুল ঠিক করা", "Read error logs and fix bugs")}</li>
+<li>${t("বট চালু ও বন্ধ করা", "Start and stop bots")}</li>
+<li>${t("নতুন বট তৈরি, আর আপনার অনুমতি নিয়ে কমান্ড মুছা", "Create bots, and delete commands only after you confirm")}</li>
+</ul>
+
+<h2>${t("আপনার key কীভাবে সুরক্ষিত থাকে", "How your key is handled")}</h2>
+<div class="note">
+<p>${t("API key এনক্রিপ্ট করে রাখা হয় এবং শুধু আপনার হয়ে Bots.Business-এ অনুরোধ পাঠাতে ব্যবহার হয়। এটা কারও সাথে শেয়ার করা হয় না, আর Claude-এর চ্যাটেও দেখা যায় না।", "Your API key is stored encrypted and used only to send requests to Bots.Business on your behalf. It is never shared and never appears in the Claude chat.")}</p>
+<p>${t("সংযোগ বন্ধ করতে Claude থেকে কানেক্টর মুছুন, তারপর Bots.Business-এ key বদলে নিন।", "To end access, remove the connector in Claude, then regenerate your key in Bots.Business.")}</p>
+</div>`);
 
 function authPage(p, error) {
   const hid = ["client_id", "redirect_uri", "state", "code_challenge"].map((k) => `<input type="hidden" name="${k}" value="${esc(p[k])}">`).join("");
   return page(`
-<h1>Bots.Business × Claude</h1>
-<p>বাংলা: Claude-কে আপনার বট ম্যানেজ করতে দিতে Bots.Business API key দিন।<br>English: Enter your Bots.Business API key to let Claude manage your bots.</p>
-${error ? `<div class="err">${error}</div>` : ""}
+${wire}
+<h1>${t("Claude-কে অনুমতি দিন", "Let Claude in")}</h1>
+<p class="mut">${t("অনুমতি দিলে Claude আপনার বটের কমান্ড দেখতে ও বদলাতে পারবে এবং বট চালু-বন্ধ করতে পারবে।", "Claude will be able to read and change your bot commands and start or stop your bots.")}</p>
+${error ? `<div class="err" role="alert">${error}</div>` : ""}
 <form method="post">${hid}
-<label>API key<input name="api_key" type="password" autocomplete="off" required></label>
-<button type="submit">Authorize / অনুমতি দিন</button></form>
-<p><small>🔒 এনক্রিপ্ট করে রাখা হয় · Stored encrypted · কাউকে শেয়ার করবেন না / never share it</small></p>`, error ? 400 : 200);
+<label class="lbl" for="k">Bots.Business API key</label>
+<div class="field"><input id="k" name="api_key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required><button type="button" id="show"><span class="idle">${t("দেখান", "Show")}</span><span class="ok">${t("লুকান", "Hide")}</span></button></div>
+<p class="mut"><small>${t("Bots.Business-এ আপনার অ্যাকাউন্ট থেকে key কপি করে এখানে বসান।", "Copy the key from your Bots.Business account and paste it here.")}</small></p>
+<button class="cta" type="submit">${t("অনুমতি দিন", "Allow access")}</button>
+</form>
+<div class="note"><p>${t("key এনক্রিপ্ট করে রাখা হয়। Bots.Business-এ key বদলে ফেললে এই অনুমতি সঙ্গে সঙ্গে বাতিল হয়ে যায়।", "Your key is stored encrypted. Regenerating it in Bots.Business cancels this access immediately.")}</p></div>`, error ? 400 : 200);
 }
 
 // ---------- OAuth ----------
@@ -205,7 +265,7 @@ async function oauth(request, env, origin, p) {
       const r = await fetch(`${API}/bots?api_key=${encodeURIComponent(apiKey)}`);
       valid = apiKey.length > 5 && r.ok;
     } catch {}
-    if (!valid) return authPage(params, "API key ঠিক নয় / Invalid API key.");
+    if (!valid) return authPage(params, t("API key ঠিক নয়। Bots.Business থেকে key আবার কপি করে চেষ্টা করুন।", "That API key was not accepted. Copy it again from Bots.Business and retry."));
     const code = rand();
     await env.KV.put("code:" + (await sha(code)), JSON.stringify({ k: await seal(env, apiKey), client_id: params.client_id, redirect_uri: params.redirect_uri, challenge: params.code_challenge }), { expirationTtl: 600 });
     const to = new URL(params.redirect_uri);

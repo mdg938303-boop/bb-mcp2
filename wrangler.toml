@@ -1,7 +1,9 @@
-name = "bbconnect2"
+name = "bb-mcp2"
 main = "bb-mcp-worker.js"
 compatibility_date = "2026-01-01"
 
 [[kv_namespaces]]
 binding = "KV"
+
+
 id = "4b51bc49d3b445bfaf31d02fb75a07f7"
