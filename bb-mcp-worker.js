@@ -97,29 +97,52 @@ async function fetchAllCommands(key, botId) {
   return [...seen.values()];
 }
 
-async function copyCommands(env, accounts, p) {
-  const A = pickAccount(accounts, p.from_account), B = pickAccount(accounts, p.to_account);
-  if (A.id === B.id && Number(p.from_bot_id) === Number(p.to_bot_id)) throw new Error("Source and destination are the same bot");
-  const ka = await unseal(env, A.k), kb = await unseal(env, B.k);
-  const src = await fetchAllCommands(ka, p.from_bot_id);
-  const dst = await fetchAllCommands(kb, p.to_bot_id);
+const CMD_FIELDS = ["command", "bjs_code", "answer", "help", "aliases", "keyboard_body", "need_reply"];
+const cmdBody = (d) => { const o = {}; for (const f of CMD_FIELDS) if (d[f] !== undefined && d[f] !== null) o[f] = d[f]; return o; };
+
+async function applyCommands(kb, toBotId, items, getBody) {
+  const dst = await fetchAllCommands(kb, toBotId);
   const have = new Set(dst.map((c) => String(c.command).toLowerCase()));
-  const todo = src.filter((c) => !have.has(String(c.command).toLowerCase()));
+  const todo = items.filter((c) => !have.has(String(c.command).toLowerCase()));
   const batch = todo.slice(0, COPY_LIMIT);
   const created = [], failed = [];
   for (const c of batch) {
     try {
-      let d = c;
-      if (d.bjs_code === undefined && d.id) { const j = await bbJson(ka, "GET", `/bots/${Number(p.from_bot_id)}/commands/${Number(d.id)}`); d = j.data || j; }
-      const body = {};
-      for (const f of ["command", "bjs_code", "answer", "help", "aliases", "keyboard_body", "need_reply"]) if (d[f] !== undefined && d[f] !== null) body[f] = d[f];
-      await bb(kb, "POST", `/bots/${Number(p.to_bot_id)}/commands`, body);
+      const body = await getBody(c);
+      await bb(kb, "POST", `/bots/${Number(toBotId)}/commands`, body);
       created.push(body.command);
     } catch (e) {
       failed.push({ command: c.command, error: e.message.slice(0, 160) });
     }
   }
-  return { source_total: src.length, already_existed: src.length - todo.length, created, failed, remaining: todo.length - batch.length };
+  return { already_existed: items.length - todo.length, created, failed, remaining: todo.length - batch.length };
+}
+
+async function copyCommands(env, accounts, p) {
+  const A = pickAccount(accounts, p.from_account), B = pickAccount(accounts, p.to_account);
+  if (A.id === B.id && Number(p.from_bot_id) === Number(p.to_bot_id)) throw new Error("Source and destination are the same bot");
+  const ka = await unseal(env, A.k), kb = await unseal(env, B.k);
+  const src = await fetchAllCommands(ka, p.from_bot_id);
+  const r = await applyCommands(kb, p.to_bot_id, src, async (c) => {
+    let d = c;
+    if (d.bjs_code === undefined && d.id) { const j = await bbJson(ka, "GET", `/bots/${Number(p.from_bot_id)}/commands/${Number(d.id)}`); d = j.data || j; }
+    return cmdBody(d);
+  });
+  return { source_total: src.length, ...r };
+}
+
+async function snapshotCommands(key, botId) {
+  const list = await fetchAllCommands(key, botId);
+  const out = []; let fetched = 0;
+  for (const c of list) {
+    let d = c;
+    if (d.bjs_code === undefined && d.id) {
+      if (++fetched > 35) throw new Error("TOOMANY");
+      const j = await bbJson(key, "GET", `/bots/${Number(botId)}/commands/${Number(d.id)}`); d = j.data || j;
+    }
+    out.push(cmdBody(d));
+  }
+  return out;
 }
 
 function runTool(apiKey, name, args) {
@@ -302,7 +325,7 @@ const FONTS = "https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@600;700&
 
 const page = (body, status = 200, o = {}) => {
   const nav = o.user
-    ? `<nav class="nav"><a href="/dashboard">${t("ড্যাশবোর্ড", "Dashboard")}</a><a href="/copy">${t("কপি", "Copy")}</a><form method="post" action="/logout"><button class="lnk" type="submit">${t("লগআউট", "Log out")}</button></form></nav>`
+    ? `<nav class="nav"><a href="/dashboard">${t("ড্যাশবোর্ড", "Dashboard")}</a><a href="/copy">${t("কপি", "Copy")}</a><a href="/transfer">${t("ট্রান্সফার", "Transfer")}</a><form method="post" action="/logout"><button class="lnk" type="submit">${t("লগআউট", "Log out")}</button></form></nav>`
     : "";
   return new Response(`<!doctype html><html lang="bn" data-l="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Bots.Business + Claude</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTS}"><style>${CSS}</style></head><body><main><div class="top"><a class="brand" href="/" style="color:inherit;text-decoration:none">Bots.Business + Claude</a><div class="lang"><button type="button" data-set="bn">বাংলা</button><button type="button" data-set="en">EN</button></div></div>${nav}${body}</main><script>${SCRIPT}</script></body></html>`,
     { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin", ...(o.headers || {}) } });
@@ -418,6 +441,58 @@ ${opts ? `<form method="post" action="/copy">
 <label class="lbl" for="f">${t("যেখান থেকে", "From")}</label><select id="f" name="from">${opts}</select>
 <label class="lbl" for="d">${t("যেখানে", "To")}</label><select id="d" name="to">${opts}</select>
 <button class="cta" type="submit">${t("কপি করুন", "Copy")}</button></form>` : `<p class="mut">${t("আগে ড্যাশবোর্ডে অ্যাকাউন্ট যুক্ত করুন।", "Add an account in the dashboard first.")}</p>`}`, error ? 400 : 200, { user });
+}
+
+
+// ---------- Transfer to another user (secret link) ----------
+const TR_TTL = 60 * 60 * 24 * 7;
+
+async function transferPage(env, user, o = {}) {
+  const accounts = await getAccounts(env, user.uid);
+  const lists = await botLists(env, accounts);
+  const opts = lists.flatMap(({ a, bots }) => bots.map((b) => `<option value="${esc(a.id)}:${esc(b.id)}">${esc(a.label)} - ${esc(b.name || "bot")} (#${esc(b.id)})</option>`)).join("");
+  const outs = (await env.KV.get("out:" + user.uid, "json")) || [];
+  const rows = await Promise.all(outs.slice().reverse().map(async (x) => {
+    const alive = await env.KV.get("tr:" + x.h);
+    return `<div class="bot"><span>${esc(x.bot)} <small class="st">${x.n} ${t("কমান্ড", "commands")}</small></span>${alive
+      ? `<form method="post" action="/transfer/cancel">${hidden({ h: x.h })}<button class="lnk" type="submit">${t("বাতিল", "Cancel")}</button></form>`
+      : `<span class="st">${t("শেষ বা মেয়াদোত্তীর্ণ", "done or expired")}</span>`}</div>`;
+  }));
+  return page(`
+<h1>${t("বন্ধুকে বট পাঠান", "Send a bot to someone")}</h1>
+<p class="mut">${t("আপনার বটের সব কমান্ড ও কোডের একটা কপি নিয়ে গোপন লিংক বানানো হয়। লিংকটা বন্ধুকে পাঠান। সে লগইন করে নিজের বটে নিয়ে নেবে।", "A copy of all commands and code of your bot is saved behind a secret link. Send the link to your friend. They log in and import it into their own bot.")}</p>
+${err(o.error)}
+${o.link ? `<div class="good"><p><b>${t("লিংক তৈরি হয়েছে। এটা শুধু এখানেই দেখা যাবে:", "Link created. It is shown only here:")}</b></p>
+<div class="link"><code id="u">${esc(o.link)}</code><button type="button" id="copy"><span class="idle">${t("কপি", "Copy")}</span><span class="ok">✓</span></button></div>
+<p class="mut">${t("৭ দিন চলবে এবং একজনই নিতে পারবে। যার কাছে লিংক আছে সে-ই কোড পাবে, তাই বিশ্বস্ত কাউকে পাঠান।", "Valid for 7 days and one person can claim it. Anyone with the link gets the code, so send it only to someone you trust.")}</p></div>` : ""}
+${opts ? `<form method="post" action="/transfer/send">
+<label class="lbl" for="s">${t("কোন বট", "Which bot")}</label><select id="s" name="src">${opts}</select>
+<label class="lbl" for="n">${t("বার্তা (ইচ্ছা)", "Note (optional)")}</label><input class="in" id="n" name="note" maxlength="200">
+<div class="note"><p>${t("সতর্কতা: কোডের ভেতরে কোনো গোপন key বা টোকেন লেখা থাকলে প্রাপকও তা দেখতে পাবে। পাঠানোর আগে দেখে নিন।", "Warning: if the code contains secret keys or tokens, the receiver will see them too. Check before sending.")}</p></div>
+<button class="cta" type="submit">${t("লিংক বানান", "Create link")}</button></form>` : `<p class="mut">${t("আগে ড্যাশবোর্ডে অ্যাকাউন্ট যুক্ত করুন।", "Add an account in the dashboard first.")}</p>`}
+${rows.length ? `<h2>${t("আপনার পাঠানো", "Sent by you")}</h2><div class="acc">${rows.join("")}</div>` : ""}`, o.error ? 400 : 200, { user });
+}
+
+async function claimPage(env, user, code, o = {}) {
+  const rec = code ? await env.KV.get("tr:" + (await sha(code)), "json") : null;
+  if (!rec) return page(`<h1>${t("লিংক কাজ করছে না", "Link not valid")}</h1><p class="mut">${t("লিংকটা মেয়াদোত্তীর্ণ, ব্যবহৃত বা বাতিল। পাঠানো ব্যক্তিকে নতুন লিংক দিতে বলুন।", "The link is expired, already used or cancelled. Ask the sender for a new one.")}</p>`, 404, { user });
+  if (rec.claimer && rec.claimer !== user.uid) return page(`<h1>${t("লিংক কাজ করছে না", "Link not valid")}</h1><p class="mut">${t("এই লিংক অন্য কেউ নিয়ে নিয়েছে।", "Someone else has already claimed this link.")}</p>`, 403, { user });
+  const lists = await botLists(env, await getAccounts(env, user.uid));
+  const opts = lists.flatMap(({ a, bots }) => bots.map((b) => `<option value="${esc(a.id)}:${esc(b.id)}">${esc(a.label)} - ${esc(b.name || "bot")} (#${esc(b.id)})</option>`)).join("");
+  const r = o.result;
+  const res = r ? `<div class="good"><p>${t("যোগ হয়েছে", "Added")}: <b>${r.created.length}</b> · ${t("আগে থেকেই ছিল", "already there")}: <b>${r.already_existed}</b> · ${t("ব্যর্থ", "failed")}: <b>${r.failed.length}</b></p>
+${r.failed.map((f) => `<p class="mut">${esc(f.command)}: ${esc(f.error)}</p>`).join("")}
+${r.remaining ? `<p>${t("আরও", "More")} <b>${r.remaining}</b> ${t("বাকি আছে, আবার চাপুন।", "remaining, press again.")}</p>` : ""}</div>` : "";
+  return page(`
+<h1>${t("একটি বট এসেছে", "A bot is waiting for you")}</h1>
+<p class="mut">${t("প্রেরক", "From")}: <b>${esc(rec.from)}</b><br>${t("বট", "Bot")}: <b>${esc(rec.bot)}</b> · ${rec.commands.length} ${t("কমান্ড", "commands")}</p>
+${rec.note ? `<div class="note"><p>${esc(rec.note)}</p></div>` : ""}
+<p class="mut"><small>${rec.commands.slice(0, 40).map((c) => esc(c.command)).join(", ")}${rec.commands.length > 40 ? " ..." : ""}</small></p>
+${err(o.error)}${res}
+${opts ? `<form method="post" action="/claim">${hidden({ c: code })}
+<label class="lbl" for="d">${t("কোন বটে নেবেন", "Import into which bot")}</label><select id="d" name="to">${opts}</select>
+<p class="mut"><small>${t("একই নামের কমান্ড থাকলে সেটা বাদ যায়, কিছু মুছে বা বদলে যায় না।", "Commands with the same name are skipped, nothing is overwritten or deleted.")}</small></p>
+<button class="cta" type="submit">${t("গ্রহণ করুন", "Accept")}</button></form>` : `<div class="err">${t("আগে ড্যাশবোর্ডে আপনার Bots.Business অ্যাকাউন্ট যুক্ত করুন, তারপর এই লিংক আবার খুলুন।", "Link your Bots.Business account in the dashboard first, then open this link again.")}</div><div class="row"><a class="btn1" href="/dashboard?next=${encodeURIComponent("/claim?c=" + code)}">${t("অ্যাকাউন্ট যুক্ত করুন", "Link an account")}</a></div>`}`, o.error ? 400 : 200, { user });
 }
 
 // ---------- OAuth ----------
@@ -560,6 +635,57 @@ async function site(request, env, origin, p, user) {
     const accounts = (await getAccounts(env, user.uid)).filter((a) => a.id !== form.id);
     await putAccounts(env, user.uid, accounts);
     return go("/dashboard");
+  }
+
+
+  if (p === "/transfer" && !post) return transferPage(env, user);
+  if (p === "/transfer/send" && post) {
+    const [aid, bid] = String(form.src || "").split(":");
+    const A = (await getAccounts(env, user.uid)).find((a) => a.id === aid);
+    const fail = (m) => transferPage(env, user, { error: m });
+    if (!A) return fail(t("অ্যাকাউন্ট পাওয়া যায়নি।", "Account not found."));
+    const outs = ((await env.KV.get("out:" + user.uid, "json")) || []).filter((x) => Date.now() - x.t < TR_TTL * 1000);
+    if (outs.length >= 20) return fail(t("অনেক লিংক জমে আছে। আগেরগুলো বাতিল করুন।", "Too many links. Cancel some first."));
+    let name, cmds;
+    try {
+      const key = await unseal(env, A.k);
+      const bot = asArray(await bbJson(key, "GET", "/bots")).find((x) => String(x.id) === String(bid));
+      if (!bot) return fail(t("বট পাওয়া যায়নি।", "Bot not found."));
+      name = bot.name || "#" + bid;
+      cmds = await snapshotCommands(key, bid);
+    } catch (e) {
+      return fail(e.message === "TOOMANY" ? t("কমান্ড অনেক বেশি, একবারে পাঠানো যাচ্ছে না।", "Too many commands to send at once.") : esc(e.message));
+    }
+    if (!cmds.length) return fail(t("বটে কোনো কমান্ড নেই।", "This bot has no commands."));
+    const payload = JSON.stringify({ from: user.email, bot: name, note: String(form.note || "").slice(0, 200), commands: cmds, claimer: null });
+    if (payload.length > 1500000) return fail(t("কোড অনেক বড়।", "The code is too large."));
+    const code = rand(18), h = await sha(code);
+    await env.KV.put("tr:" + h, payload, { expirationTtl: TR_TTL });
+    outs.push({ h, bot: name, n: cmds.length, t: Date.now() });
+    await env.KV.put("out:" + user.uid, JSON.stringify(outs));
+    return transferPage(env, user, { link: `${origin}/claim?c=${code}` });
+  }
+  if (p === "/transfer/cancel" && post) {
+    const outs = (await env.KV.get("out:" + user.uid, "json")) || [];
+    if (outs.some((x) => x.h === form.h)) { await env.KV.delete("tr:" + form.h); await env.KV.put("out:" + user.uid, JSON.stringify(outs.filter((x) => x.h !== form.h))); }
+    return go("/transfer");
+  }
+  if (p === "/claim") {
+    const code = String(post ? form.c : url.searchParams.get("c") || "");
+    if (!post) return claimPage(env, user, code);
+    const h = await sha(code), rec = await env.KV.get("tr:" + h, "json");
+    if (!rec || (rec.claimer && rec.claimer !== user.uid)) return claimPage(env, user, code);
+    const [aid, bid] = String(form.to || "").split(":");
+    try {
+      const B = pickAccount(await getAccounts(env, user.uid), aid);
+      if (!rec.claimer) { rec.claimer = user.uid; await env.KV.put("tr:" + h, JSON.stringify(rec), { expirationTtl: TR_TTL }); }
+      const result = await applyCommands(await unseal(env, B.k), bid, rec.commands, async (c) => c);
+      if (result.remaining || result.failed.length) return claimPage(env, user, code, { result });
+      await env.KV.delete("tr:" + h);
+      return page(`<h1>${t("সম্পন্ন", "Done")}</h1><div class="good"><p>${t("যোগ হয়েছে", "Added")}: <b>${result.created.length}</b> · ${t("আগে থেকেই ছিল", "already there")}: <b>${result.already_existed}</b></p></div><div class="row"><a class="btn1" href="/dashboard">${t("ড্যাশবোর্ড", "Dashboard")}</a></div>`, 200, { user });
+    } catch (e) {
+      return claimPage(env, user, code, { error: esc(e.message) });
+    }
   }
 
   if (p === "/copy") {
