@@ -210,7 +210,14 @@ async function startSession(env, uid) {
 }
 const go = (loc, h = {}) => new Response(null, { status: 303, headers: { Location: loc, "Cache-Control": "no-store", ...h } });
 const safeNext = (n) => (typeof n === "string" && n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") ? n : "/dashboard");
-const sameOrigin = (req, origin) => { const o = req.headers.get("Origin"); if (o) return o === origin; const r = req.headers.get("Referer"); return !!r && r.startsWith(origin + "/"); };
+const sameOrigin = (req, origin) => {
+  const f = req.headers.get("Sec-Fetch-Site");
+  if (f) return f === "same-origin";
+  const o = req.headers.get("Origin");
+  if (o && o !== "null") return o === origin;
+  const r = req.headers.get("Referer");
+  return !!r && r.startsWith(origin + "/");
+};
 async function limited(env, key, max = 10) {
   const k = "rl:" + (await sha(key));
   const n = Number(await env.KV.get(k)) || 0;
@@ -298,7 +305,7 @@ const page = (body, status = 200, o = {}) => {
     ? `<nav class="nav"><a href="/dashboard">${t("ড্যাশবোর্ড", "Dashboard")}</a><a href="/copy">${t("কপি", "Copy")}</a><form method="post" action="/logout"><button class="lnk" type="submit">${t("লগআউট", "Log out")}</button></form></nav>`
     : "";
   return new Response(`<!doctype html><html lang="bn" data-l="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Bots.Business + Claude</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTS}"><style>${CSS}</style></head><body><main><div class="top"><a class="brand" href="/" style="color:inherit;text-decoration:none">Bots.Business + Claude</a><div class="lang"><button type="button" data-set="bn">বাংলা</button><button type="button" data-set="en">EN</button></div></div>${nav}${body}</main><script>${SCRIPT}</script></body></html>`,
-    { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", ...(o.headers || {}) } });
+    { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin", ...(o.headers || {}) } });
 };
 
 const wire = `<div class="wire" aria-hidden="true"><span class="node">Bots.Business</span><i class="line"></i><span class="node c">Claude</span></div>`;
