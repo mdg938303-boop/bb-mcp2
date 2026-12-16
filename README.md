@@ -1,7 +1,7 @@
-# Bots.Business Hub
+# Bots.Business MCP (OAuth, multi-user)
 
-Cloudflare Worker: user registration, dashboard (several Bots.Business accounts per user),
-copy commands between bots/accounts, and an OAuth MCP server for Claude at /mcp.
+Cloudflare Worker. Users add https://YOUR-WORKER.workers.dev/mcp to Claude as a custom connector,
+press Connect, and enter their own Bots.Business API key on the authorize page.
 
 Setup: KV binding named KV (see wrangler.toml) + secret ENC_KEY (long random text).
-Not built yet: email verification, password reset, payments.
+Optional personal mode: secrets BB_API_KEY and MCP_SECRET -> /<MCP_SECRET>.
